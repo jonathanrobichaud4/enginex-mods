@@ -6,7 +6,7 @@ records through ALSA on the JP21 codec.
 
     ./build.sh            # needs arm-linux-gnueabihf-gcc and armhf libasound/libdrm headers
 
-`gen_assets.py` turns `panel.json` (the control map from the sclive4-emulator) and DejaVu Sans
+`gen_assets.py` turns `panel.json` (the control map from the EngineOS-Emulator) and DejaVu Sans
 Bold into `assets.h`.
 
 Run modes:

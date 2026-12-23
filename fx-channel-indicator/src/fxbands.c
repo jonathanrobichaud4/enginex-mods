@@ -28,7 +28,7 @@
  * Installation: in the constructor, before Engine starts any threads, each of the three
  * functions gets "ldr pc, [pc, #-4]; .word hook" at its entry, but only if the entry
  * still holds the two expected instructions (moved to a small trampoline). Only Engine
- * 5.3.0 for SC LIVE 4 (checked by GNU build ID) is touched.
+ * 5.4.0 for SC LIVE 4 (checked by GNU build ID) is touched.
  *
  * Debug ("test=N" in the selection file): 1 = finished sound replaced by silence (checks
  * the split), 2 = output the unit's dry input, 3 = per-unit levels in the status file.
@@ -54,11 +54,12 @@
 
 typedef void (*unit_fn)(void *, float *const *, float *const *, uint32_t);
 
-/* Engine 5.3.0 for SC LIVE 4 (GNU build ID) and its FX unit process functions. */
-static const unsigned char build_sclive4[20] = {0xb9, 0x46, 0xc3, 0xb8, 0xd9, 0x9d, 0x32, 0x99, 0x8c, 0x81,
-                                                0x97, 0xd5, 0xdc, 0x90, 0x5a, 0x6b, 0xdd, 0xaa, 0x5d, 0x2f};
+/* Engine 5.4.0 for SC LIVE 4 (GNU build ID) and its FX unit process functions:
+   DJFxBlendProcessor's two and DJFxSpaceProcessor's one (5.3.0: 0xe78008, 0xe9f73c, 0xe78130). */
+static const unsigned char build_sclive4[20] = {0x1e, 0x67, 0x2e, 0x73, 0x5d, 0xea, 0xef, 0x5f, 0x96, 0xf6,
+                                                0x6a, 0x89, 0xbd, 0x0c, 0x22, 0xfc, 0x79, 0x42, 0xf4, 0x7a};
 #define NUNITS 3
-static const uint32_t unit_offsets[NUNITS] = {0xe78008, 0xe78130, 0xe9f73c};
+static const uint32_t unit_offsets[NUNITS] = {0xf41c00, 0xf41d28, 0xf5f4d0};
 static const uint32_t unit_prologue[2] = {0xe16d42f4, 0xe1cd60f8}; /* strd r4,[sp,#-36]! ; strd r6,[sp,#8] */
 static unit_fn unit_orig[NUNITS]; /* trampolines: the two moved instructions, then the rest */
 
