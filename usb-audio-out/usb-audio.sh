@@ -18,17 +18,17 @@
 # PRE-MASTER (file "premaster" next to this script):
 #   recorder  (default) the computer gets what Engine's set recorder gets,
 #             taken where the recorder adds up its inputs, then run through
-#             EngineX's own master effects (Echo Out, Pioneer FX, Auto-Gain,
-#             limiter) with their current settings.
+#             EngineX's own master effects (Output EQ, Auto-Gain, limiter; on
+#             5.3.0.x also Echo Out and Pioneer FX) with their current settings.
 #   recorder-dry  the same without EngineX's master effects.
 #   master    the main output node's input sum (0.2.0's tap point).
 #   0         the computer gets what the deck outputs (after the master knob).
-#   Both taps need a patched EngineX hook (lib/, one per EngineX release,
-#   EngineX v5.3.0.4-r5 plus premaster-tap.patch).
-#   Engine is pointed at the patched hook with the UI hook line (ENGINEX_UI_HOOK on 5.3.0.5, SC5000_UI_HOOK before) in
+#   Both taps need a patched EngineX hook (lib/, one per EngineX release, see
+#   pick_patched below).
+#   Engine is pointed at the patched hook with the UI hook line (ENGINEX_UI_HOOK since 5.3.0.5, SC5000_UI_HOOK before) in
 #   EngineX's ui-scale.env, which Engine's unit reads at every start.
 #   EngineX's own hook file is never changed. It is only used when EngineX's hook
-#   is exactly 5.3.0.4's; anything else stays after the master knob, says so in
+#   is exactly one of those releases'; anything else stays after the master knob, says so in
 #   the log, and the line is taken out again. Disabling the mod removes the line.
 #   The hook writes the level at each point to /tmp/enginex-premaster.status
 #   every second ("sh usb-audio.sh status" shows it).
@@ -89,11 +89,11 @@ HOOK="$(find_hook)"
 unit_env=$(systemctl cat engine.service 2>/dev/null | sed -n 's/^EnvironmentFile=-\{0,1\}\(.*ui-scale\.env\)$/\1/p' | tail -n 1)
 ENVFILE="${USBAUDIO_ENVFILE:-${unit_env:-$DEFAULT_ENV}}"
 HOOK_FLAG="${USBAUDIO_PREMASTER_FLAG:-/data/enginex/ui/live-premaster}"
-# EngineX 5.3.0.4's libengine-ui-hook.so (data bundle and v5.3.0.4-r5), and the patched build of it.
 # EngineX's own hook per release, and the patched build that stands in for it.
 #   5.3.0.4 (r5):        lib/534/libengine-ui-hook.so  (premaster-tap.patch)
 #   5.3.0.5 (beta1):     lib/535/libengine-ui-hook.so  (premaster-tap-535.patch)
 #   5.3.0.5 (r1):        lib/535r1/libengine-ui-hook.so (premaster-tap-535-r1.patch)
+#   5.4.0.5:             lib/5405/libengine-ui-hook.so (premaster-tap-5405.patch)
 # The file name must stay libengine-ui-hook.so: the hook only patches Engine
 # when LD_PRELOAD contains that name, otherwise it loads the UI packs only.
 pick_patched() {
@@ -110,6 +110,10 @@ pick_patched() {
             HOOK_NEW="$DIR/lib/535r1/libengine-ui-hook.so"
             HOOK_NEW_SHA=7412e9719309ce8eafc10e641db47d4dda3330f2b0f65765cd3dc50b761b51d0
             HOOK_RELEASE=5.3.0.5-r1 HOOK_RELEASE_DIR=535r1 ;;
+        acd7cda0bc5c361fb5591bf79f3fcdad0b670c6f3922b9fe270e438751a3012d)
+            HOOK_NEW="$DIR/lib/5405/libengine-ui-hook.so"
+            HOOK_NEW_SHA=648d3314b6ca7ebb79e909e3473947116ee8767d3bc510efa2660a259562bac4
+            HOOK_RELEASE=5.4.0.5 HOOK_RELEASE_DIR=5405 ;;
         *) return 1 ;;
     esac
 }
@@ -255,7 +259,7 @@ engine_has_patched() {
 # 1 when the running Engine has any patched hook of this mod (any release) loaded.
 engine_has_any_patched() {
     for pid in $(pidof Engine 2>/dev/null); do
-        grep -qE "/usb-audio-out/lib/53[^/]*/libengine-ui-hook.so|libengine-ui-hook-premaster" /proc/$pid/maps 2>/dev/null && return 0
+        grep -qE "/usb-audio-out/lib/5[^/]*/libengine-ui-hook.so|libengine-ui-hook-premaster" /proc/$pid/maps 2>/dev/null && return 0
     done
     return 1
 }
@@ -439,7 +443,7 @@ do_start() {
 
     setsid "$DIR/bin/usbaudio-pump" -v ${USBAUDIO_PUMP_ARGS:-} < /dev/null >> "$LOG" 2>&1 &
     echo $! > "$PIDFILE"
-    log "started usbaudio-pump ($!): set Live Stream to ON in the deck control centre"
+    log "started usbaudio-pump ($!): set Live Stream to ON in Settings > Services"
     return 0
 }
 

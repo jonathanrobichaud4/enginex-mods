@@ -42,7 +42,7 @@ The pack is unpacked to `/data/rbx3-run`, the same place rblive4 uses.
   - `RB_PRELOAD=...` sets the shims rbp gets (default `/usr/lib/fbshim.so:/usr/lib/knobshim.so:/usr/lib/audioshim.so`).
   - `RB_ENV="SPEAKER_GAIN=0.5 JOG_VERBOSE=1"` passes more variables to rbp.
 - Uninstalling the mod leaves `/data/rbx3-run` in place; delete it to get the space back.
-- rblive4 was made on Engine OS 4.3.x, and EngineX is built on 5.3. If the screen, sound or controls misbehave, the cause is most likely there. rblive4's [troubleshooting page](https://github.com/Malphite31/rblive4/blob/main/docs/12-troubleshooting.md) is the place to start.
+- rblive4 was made on Engine OS 4.3.x, and EngineX is built on 5.4. If the screen, sound or controls misbehave, the cause is most likely there. rblive4's [troubleshooting page](https://github.com/Malphite31/rblive4/blob/main/docs/12-troubleshooting.md) is the place to start.
 
 ## How the button works
 
@@ -58,3 +58,9 @@ Engine only finds QML files it already has, so a new settings entry can't simply
 
 The About tab (shared with Hardware Diagnostics) is rebased on EngineX 5.3.0.5, so its new
 "Scan to open the console" QR code stays under the two entries.
+
+## 1.2.0: EngineX 5.4.0.5
+
+The About tab (shared with Hardware Diagnostics) is rebased on EngineX 5.4.0.5's. The player,
+launcher and shims are unchanged, and a pack made for an earlier version keeps working. The
+Mod Hub only accepts this version on Engine 5.4.0.

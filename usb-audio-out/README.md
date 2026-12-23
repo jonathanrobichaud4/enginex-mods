@@ -1,4 +1,4 @@
-# USB Audio Out 0.1.0 (experimental)
+# USB Audio Out (experimental)
 
 In standalone mode, makes the deck's USB-B port a USB sound card. A computer
 connected to it sees an input called **EngineX Master Out** carrying the deck's
@@ -8,7 +8,8 @@ macOS, Windows 10/11 or Linux.
 ## Use
 
 1. Install and enable this mod (Mods page of the web console on port 8080).
-2. In the deck's control centre set **Live Stream** to **ON**. The master comes
+2. On the deck, turn on **Settings > SERVICES > Live Stream** (on EngineX 5.3 it was in the
+   control centre). The master comes
    from EngineX's Live Stream tap, so nothing reaches the USB port while it is off
    (the computer gets silence).
 3. Connect USB-B to the computer and pick **EngineX Master Out** as the input in
@@ -172,3 +173,23 @@ being removed.
 - 5.3.0.5 reads the hook from `ENGINEX_UI_HOOK` in `/data/enginex/ui-scale.env`, and its own
   hook moved to `/etc/enginex`. The script works out which scheme the installed EngineX uses
   (as FX Channel Indicator 2.3.2 does), so 5.3.0.4 keeps working too.
+
+## 0.8.0: EngineX 5.4.0.5
+
+- `lib/5405/libengine-ui-hook.so` is EngineX v5.4.0.5's hook plus `premaster-tap-5405.patch`: the
+  same tap points, moved to Engine 5.4.0's addresses. The USB copy now gets 5.4's master
+  chain (Output EQ, Auto-Gain, limiter).
+- The mod matches EngineX's hook by its SHA-256, so it only taps before the master knob on
+  exactly the releases listed in `usb-audio.sh`. On any other (5.4.0.4's builds, or whatever
+  follows 5.4.0.5) the USB audio stays after the master knob and the log says why.
+- EngineX is GPL-3.0-or-later with an extra permission in 5.4.0.5, and so are this hook and its patch: see
+  `LICENSE-EngineX-5.4`. The hooks for 5.3 stay under `LICENSE-EngineX` (MIT).
+- Checked in the emulator: with the master knob at 100%, 40% and 0% the Live Stream feed this
+  mod reads keeps its level, and without the tap it drops to silence at 0%. The USB-B port
+  itself doesn't exist there.
+
+To rebuild it, in EngineX's source at tag v5.4.0.5 (use a git checkout, the build needs the whole
+tree):
+
+    patch tools/ui-mod/engine_ui_hook.c < premaster-tap-5405.patch
+    OUT=/tmp/libengine-ui-hook.so sh tools/ui-mod/build.sh

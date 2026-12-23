@@ -1,0 +1,261 @@
+--- engine_ui_hook.c.orig (EngineX v5.4.0.5, tools/ui-mod/engine_ui_hook.c)
++++ engine_ui_hook.c
+@@ -482,6 +482,33 @@
+ static int capture_in_use;
+ static int phono_dsp_in_use;
+ static pthread_mutex_t alsa_dac_write_mu = PTHREAD_MUTEX_INITIALIZER;
++// usb-audio-out mod, JP21 only. When the flag file exists the Live Stream tap (and so
++// /live.wav and USB audio) takes another point of Engine's mixer instead of the
++// final output: "recorder" (default) = the input of Engine's set recorder,
++// "master" = the main output node's input sum. Every second a thread writes
++// LIVE_PREMASTER_STATUS with the level and block count seen at each point.
++#define LIVE_PREMASTER_FLAG "/data/enginex/ui/live-premaster"
++#define LIVE_PREMASTER_STATUS "/tmp/enginex-premaster.status"
++enum { TAP_FINAL, TAP_MASTER_SUM, TAP_RECORDER, TAP_COUNT, PREMASTER_IDLE = 32 };
++static int live_premaster;          // 0 off, else TAP_MASTER_SUM / TAP_RECORDER (premaster_poll writes)
++static uint32_t premaster_pushes;   // blocks the alternative tap delivered (audio thread)
++static uint32_t premaster_idle = PREMASTER_IDLE; // master blocks since the tap last delivered; below PREMASTER_IDLE it owns the ring
++static int live_premaster_dry;      // flag says "-dry": no EngineX master effects on the tap
++static uint32_t tap_blocks[TAP_COUNT];
++static uint32_t tap_peak[TAP_COUNT]; // max |L| x 1e6 since the last status write
++static int premaster_ready;
++static void tap_measure(int which, const float *left, int frames) {
++    if (!left || frames <= 0) return;
++    float peak = 0;
++    for (int i = 0; i < frames; i++) {
++        float v = left[i] < 0 ? -left[i] : left[i];
++        if (v > peak) peak = v;
++    }
++    uint32_t scaled = peak >= 4000.0f ? 4000000000u : (uint32_t)(peak * 1e6f);
++    if (scaled > __atomic_load_n(&tap_peak[which], __ATOMIC_RELAXED))
++        __atomic_store_n(&tap_peak[which], scaled, __ATOMIC_RELAXED);
++    __atomic_fetch_add(&tap_blocks[which], 1, __ATOMIC_RELAXED);
++}
+ static int live_capture_active;
+ static unsigned live_capture_silent_blocks;
+ static unsigned live_capture_error_streak;
+@@ -1470,6 +1497,7 @@
+ typedef int (*alsa_pcm_int_fn)(void *);
+ 
+ static void live_capture_push(const void *buffer, uint32_t frames, const struct alsa_pcm_info *info) {
++    if (__atomic_load_n(&premaster_idle, __ATOMIC_RELAXED) < PREMASTER_IDLE) return; // usb-audio-out: its tap feeds the ring
+     if (!info || !buffer || !frames ||
+         __atomic_load_n(&alsa_capture_pcm, __ATOMIC_ACQUIRE) != (uintptr_t)info->pcm ||
+         !__atomic_load_n(&live_tap.on, __ATOMIC_RELAXED)) return;
+@@ -4392,7 +4420,46 @@
+ 
+ static void start_dvs_worker_once(void) { start_thread(dvs_worker_thread); }
+ 
+-static void lim_start_poll(void) { start_thread(lim_poll); start_thread(live_tap_drain); }
++// usb-audio-out: reads the flag file and writes the status file once a second.
++static void *premaster_poll(void *arg) {
++    (void)arg;
++    for (;;) {
++        int source = 0;
++        int fd = open(LIVE_PREMASTER_FLAG, O_RDONLY | O_CLOEXEC);
++        if (fd >= 0) {
++            char word[24] = {0};
++            ssize_t n = read(fd, word, sizeof word - 1);
++            close(fd);
++            source = n > 0 && word[0] == 'm' ? TAP_MASTER_SUM : TAP_RECORDER;
++            // "...-dry": skip EngineX's own master effects on the tap.
++            __atomic_store_n(&live_premaster_dry, n > 0 && strstr(word, "dry") != NULL, __ATOMIC_RELAXED);
++        }
++        __atomic_store_n(&live_premaster, source, __ATOMIC_RELAXED);
++        static const char *names[TAP_COUNT] = {"final", "master-sum", "recorder"};
++        char text[512];
++        int len = snprintf(text, sizeof text, "hook=usb-audio-out-0.8.0 hook_ready=%d source=%s%s\n", premaster_ready,
++                           source == TAP_MASTER_SUM ? "master-sum" : source == TAP_RECORDER ? "recorder" : "off",
++                           __atomic_load_n(&live_premaster_dry, __ATOMIC_RELAXED) ? " (dry)" : " (with EngineX effects)");
++        for (int i = 0; i < TAP_COUNT && len > 0 && len < (int)sizeof text; i++) {
++            double peak = __atomic_exchange_n(&tap_peak[i], 0u, __ATOMIC_RELAXED) / 1e6;
++            len += snprintf(text + len, sizeof text - len, "%s blocks=%u peak=%.4f\n", names[i],
++                            __atomic_load_n(&tap_blocks[i], __ATOMIC_RELAXED), peak);
++        }
++        int out = open(LIVE_PREMASTER_STATUS ".tmp", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
++        if (out >= 0) {
++            int ok = len > 0 && write(out, text, (size_t)len) == len;
++            close(out);
++            if (ok) rename(LIVE_PREMASTER_STATUS ".tmp", LIVE_PREMASTER_STATUS);
++        }
++        usleep(1000000);
++    }
++    return NULL;
++}
++static void lim_start_poll(void) {
++    start_thread(lim_poll);
++    start_thread(live_tap_drain);
++    if (premaster_ready) start_thread(premaster_poll);
++}
+ 
+ #if !defined(__aarch64__)
+ static int shadow_regrid_enabled;
+@@ -4461,7 +4528,7 @@
+     int group; // all sites of a group are applied together or not at all
+     int feature; // hook_features.h: HF_ALWAYS, or the switch that can leave this site stock
+ };
+-enum { EDIT_ONE, EDIT_STEMS, EDIT_GATEWAY, EDIT_AUX, EDIT_REC_STREAM, EDIT_REVERB, EDIT_JOG_NUDGE, EDIT_SRC_MODE, EDIT_SRC_DIRECT, EDIT_MIXSTREAM_FX, EDIT_STAGELINQ_WLAN, EDIT_GROUP_COUNT };
++enum { EDIT_ONE, EDIT_STEMS, EDIT_GATEWAY, EDIT_AUX, EDIT_REC_STREAM, EDIT_REVERB, EDIT_JOG_NUDGE, EDIT_SRC_MODE, EDIT_SRC_DIRECT, EDIT_MIXSTREAM_FX, EDIT_STAGELINQ_WLAN, EDIT_PREMASTER, EDIT_GROUP_COUNT };
+ 
+ // Everything that differs between Engine builds. The hook only patches a build
+ // listed here (exact GNU BuildID), and every site is checked byte for byte first.
+@@ -5844,6 +5911,36 @@
+ typedef uint32_t (*audio_callback_fn)(void *, void *, int, const float *const *, int, float *const *, int);
+ static struct sc_lim master_lim[8];
+ static struct sc_gain master_gain[8];
++
++// usb-audio-out: EngineX's master processing (Output EQ, Auto-Gain, limiter) normally
++// runs on the final output, after Engine's master volume. The pre-master tap runs the
++// same chain, with the same settings, on its own copy of the signal and its own state,
++// so the computer gets it too while the master knob stays out.
++// Mirrors the first pair of hook_master_output below; keep the two in step.
++static struct sc_oeq tap_oeq;
++static int tap_oeq_limit;
++static struct sc_lim tap_lim;
++static struct sc_gain tap_gain;
++static void tap_master_fx(float *l, float *r, unsigned frames, unsigned rate) {
++    float eq[SC_OEQ_BANDS] = {1.0f, 1.0f, 1.0f};
++    if (__atomic_load_n(&oeq_pairs, __ATOMIC_ACQUIRE) > 0) for (int b = 0; b < SC_OEQ_BANDS; b++) {
++        uint32_t bits = __atomic_load_n(&oeq_gain_bits[b], __ATOMIC_RELAXED);
++        memcpy(&eq[b], &bits, sizeof bits);
++    }
++    const unsigned measured = __atomic_load_n(&cfx_render_rate, __ATOMIC_RELAXED);
++    const int ran = tap_oeq.running;
++    sc_oeq_planar(&tap_oeq, l, r, frames, eq, measured ? measured : tap_oeq.rate ? tap_oeq.rate : rate);
++    tap_oeq_limit = ran || tap_oeq.running || (tap_oeq_limit && tap_lim.env > 0.0f);
++    int tg_active = __atomic_load_n(&tg.installed, __ATOMIC_ACQUIRE) && __atomic_load_n(&tg_level, __ATOMIC_RELAXED) != SC_TG_OFF;
++    int gain = !tg_active && __atomic_load_n(&gain_enabled, __ATOMIC_RELAXED);
++    if (!gain && !__atomic_load_n(&lim_enabled, __ATOMIC_RELAXED) && !tap_oeq_limit) return;
++    if (gain) {
++        sc_gain_set_rate(&tap_gain, rate);
++        sc_gain_planar(&tap_gain, l, r, frames);
++    }
++    sc_lim_set_rate(&tap_lim, rate);
++    sc_lim_planar(&tap_lim, l, r, frames);
++}
+ // #49: in the 4-deck layout a player's 4-channel device (two stereo pairs) leaves
+ // decks 3 and 4 without output buffers, and Engine skips rendering them ("Mixer
+ // skipped ... unassigned output buffer"): their playheads stand still. All four
+@@ -6358,8 +6455,16 @@
+         __atomic_store_n(&live_capture_silent_blocks, 0u, __ATOMIC_RELAXED);
+     }
+     // #50 Live Stream: the first pair as it goes to the DAC; one relaxed load when nobody listens.
++    // usb-audio-out: the Mixer already pushed the pre-master mix this block; this pair is the
++    // fallback after PREMASTER_IDLE blocks without one, so the two never interleave in the ring.
++    static uint32_t premaster_seen;
++    uint32_t pushes = __atomic_load_n(&premaster_pushes, __ATOMIC_RELAXED), idle = __atomic_load_n(&premaster_idle, __ATOMIC_RELAXED);
++    idle = pushes != premaster_seen ? 0 : idle < PREMASTER_IDLE ? idle + 1 : idle;
++    premaster_seen = pushes;
++    __atomic_store_n(&premaster_idle, idle, __ATOMIC_RELAXED);
+     if (out && frames > 0 && out_channels > 0) {
+-        if (!__atomic_load_n(&live_capture_active, __ATOMIC_ACQUIRE))
++        tap_measure(TAP_FINAL, out[0], frames);
++        if (idle >= PREMASTER_IDLE && !__atomic_load_n(&live_capture_active, __ATOMIC_ACQUIRE))
+             sc_tap_push_rate(&live_tap, out[0], out_channels > 1 ? out[1] : NULL,
+                              (uint32_t)frames, rate);
+         struct sc_tap4_shm *t4 = __atomic_load_n(&live_tap4, __ATOMIC_ACQUIRE);
+@@ -7948,7 +8053,61 @@
+ #endif
+ }
+ 
++// usb-audio-out pre-master tap, only 1e672e73 / JP21. PM_GATHER is the DspChain input
++// gather: it sums the node's input connections (with their ramped gains) into its
++// output pair, before the node's own DSP chain runs. For the Mixer's main
++// OutputChannel (Mixer +0x70, output = MixerBuffers pairs 0/1) that chain holds the
++// master Volume GainDsp, so right after the gather the pair is the main mix before
++// the master knob. Every other node passes straight through: two loads and a compare.
++// The set recorder is a RecorderChannel node (vtable PM_RECORDER_VTABLE) whose own
++// process gathers its inputs through the same function before its chain (recording
++// gain, RecorderDsp writer). So both points are seen here.
++#define PM_GATHER 0x18cadd8u
++#define PM_GATHER_CALL 0x1a19d0cu
++#define PM_GATHER_BL "\x31\xc4\xfa\xeb" // the chain's bl to it
++#define PM_RECORDER_VTABLE 0x2d03e18u
++static uint32_t premaster_sum_jump[2];
++static void (*premaster_sum_native)(void *, int, float **, int);
++static void *premaster_node;
++static float **premaster_out;
++static void *recorder_vtable;
++
++static void premaster_sum(void *node, int channels, float **out, int frames) {
++    premaster_sum_native(node, channels, out, frames);
++    if (!out || frames <= 0 || channels < 1 || !node) return;
++    int which;
++    if (node == __atomic_load_n(&premaster_node, __ATOMIC_RELAXED) &&
++        out == __atomic_load_n(&premaster_out, __ATOMIC_RELAXED))
++        which = TAP_MASTER_SUM;
++    else if (*(void **)node == recorder_vtable)
++        which = TAP_RECORDER;
++    else
++        return;
++    tap_measure(which, out[0], frames);
++    if (__atomic_load_n(&live_premaster, __ATOMIC_RELAXED) != which) return;
++    const unsigned rate = __atomic_load_n(&master_rate, __ATOMIC_ACQUIRE);
++    // Engine's buffer is the recorder's input: process a copy, never the original.
++    static float copy_l[1024], copy_r[1024];
++    const int dry = __atomic_load_n(&live_premaster_dry, __ATOMIC_RELAXED);
++    float *r_in = channels > 1 ? out[1] : NULL;
++    for (int done = 0; done < frames;) {
++        unsigned n = (unsigned)(frames - done) > 1024u ? 1024u : (unsigned)(frames - done);
++        memcpy(copy_l, out[0] + done, n * sizeof(float));
++        if (r_in) memcpy(copy_r, r_in + done, n * sizeof(float));
++        float *pair[2] = {copy_l, r_in ? copy_r : copy_l};
++        sc_dsp_sanitize_master_planar(pair, r_in ? 2 : 1, (int)n);
++        if (!dry) tap_master_fx(copy_l, r_in ? copy_r : NULL, n, rate);
++        sc_tap_push_rate(&live_tap, copy_l, r_in ? copy_r : NULL, n, rate);
++        done += (int)n;
++    }
++    __atomic_fetch_add(&premaster_pushes, 1, __ATOMIC_RELAXED);
++}
++
+ static void sclive_aux_process(void *mixer, void *buffers) {
++    if (premaster_ready) {
++        __atomic_store_n(&premaster_node, *(void **)((char *)mixer + 0x70), __ATOMIC_RELAXED);
++        __atomic_store_n(&premaster_out, (float **)buffers, __ATOMIC_RELAXED);
++    }
+ #ifdef ENGINE_UI_HOOK_AUX_TRACE
+     unsigned tid = (unsigned)syscall(SYS_gettid);
+     __atomic_fetch_add(&sclive_aux_trace[0], 1, __ATOMIC_RELAXED);
+@@ -8161,6 +8320,18 @@
+     aux_control_jump[1] = (uint32_t)(uintptr_t)sclive_aux_changed;
+     aux_init_jump[1] = (uint32_t)(uintptr_t)sclive_aux_construct;
+     aux_ready = 1;
++    // Displaced strd r4,r5,[sp,#-0x24]! and mov ip,#1 are position independent.
++    premaster_ready = 0;
++    premaster_sum_jump[1] = 0;
++    if (!memcmp((void *)(base + PM_GATHER), "\xf4\x42\x6d\xe1\x01\xc0\xa0\xe3", 8) &&
++        !memcmp((void *)(base + PM_GATHER_CALL), PM_GATHER_BL, 4)) {
++        uint32_t sum[] = {0xe16d42f4, 0xe3a0c001, 0xe51ff004, (uint32_t)(base + PM_GATHER + 8)};
++        premaster_sum_native = rx_code(sum, sizeof sum, page);
++        premaster_sum_jump[0] = 0xe51ff004;
++        premaster_sum_jump[1] = (uint32_t)(uintptr_t)premaster_sum;
++        recorder_vtable = (void *)(base + PM_RECORDER_VTABLE); // RecorderChannel vtable address point
++        premaster_ready = 1;
++    }
+ }
+ 
+ // After prepare_aux: on SC LIVE 4 the Mic FX sits in front of the AUX routing on the same site, on SC LIVE 2 (and with the AUX
+@@ -8738,6 +8909,7 @@
+     {0xd7334cu, "\xf4\x42\x6d\xe1\xf8\x60\xcd\xe1", (const char *)aux_process_jump, 8, EDIT_AUX, HF_AUX_INPUT},
+     {0xe6e08cu, "\xf8\x41\x6d\xe1\xec\xc2\x9f\xe5", (const char *)aux_control_jump, 8, EDIT_AUX, HF_AUX_INPUT},
+     {0x1cc7560u, "\xf4\x42\x6d\xe1\x00\x40\xa0\xe1", (const char *)aux_init_jump, 8, EDIT_AUX, HF_AUX_INPUT},
++    {PM_GATHER, "\xf4\x42\x6d\xe1\x01\xc0\xa0\xe3", (const char *)premaster_sum_jump, 8, EDIT_PREMASTER, HF_ALWAYS},
+     {0x952388u, "\xc0\x26\x9f\xe5\xc0\x36\x9f\xe5\xf4\x42\x6d\xe1\xf8\xa1\xcd\xe1\xf8\x60\xcd\xe1\xf0\x81\xcd\xe1\x20\xe0\x8d\xe5\x20\xb0\x8d\xe2\xe4\xd0\x4d\xe2\x02\x20\x8f\xe0\x3c\x10\x91\xe5\x00\x01\x0b\xe5\x98\x46\x9f\xe5\x03\x30\x92\xe7\x00\x00\x51\xe3\x04\x40\x8f",
+         // BL re-encoded for QString::fromUtf8(QByteArrayView)@plt at 0x16d1ac.
+         "\x10\x40\x2d\xe9\x00\x40\xa0\xe1\x1e\x10\xa0\xe3\x0c\x20\x8f\xe2\x83\x6b\xe0\xeb\x04\x00\xa0\xe1\x10\x80\xbd\xe8\x00\xf0\x20\xe3\x2f\x75\x73\x72\x2f\x6c\x6f\x63\x61\x6c\x2f\x62\x69\x6e\x2f\x73\x74\x65\x6d\x73\x2d\x70\x72\x6f\x63\x65\x73\x73\x6f\x72\x00", 63, EDIT_STEMS, HF_STEMS},
+@@ -9637,6 +9809,7 @@
+     int ready[EDIT_GROUP_COUNT];
+     for (unsigned i = 0; i < EDIT_GROUP_COUNT; i++) ready[i] = 1;
+     ready[EDIT_AUX] = aux_ready;
++    ready[EDIT_PREMASTER] = aux_ready && premaster_ready;
+     ready[EDIT_REC_STREAM] = !player_board();
+     ready[EDIT_REVERB] = !player_board(); // a player has no FX units
+     ready[EDIT_JOG_NUDGE] = player_board(); // #391: standalone players JP07/JP08/JP13/JP14 only
+@@ -9654,6 +9827,7 @@
+         if (!hf_on(e->feature)) continue;
+         // An unprepared trampoline is all zero: never write it.
+         if (e->replacement == (const char *)stems_feature_jump && !stems_feature_jump[1]) continue;
++        if (e->replacement == (const char *)premaster_sum_jump && !premaster_sum_jump[1]) continue;
+         if (e->replacement == (const char *)shadow_sync_play_jump && !shadow_sync_play_jump[1]) continue;
+         if (e->replacement == (const char *)reverb_time_jump && !reverb_time_jump[1]) continue;
+         if (e->replacement == (const char *)jog_wheel_jump && !jog_wheel_jump[1]) continue;

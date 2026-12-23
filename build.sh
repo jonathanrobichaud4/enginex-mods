@@ -3,17 +3,17 @@
 #
 # Mods that change Engine's own QML keep only their changes here, as patches against the stock
 # files: Engine's QML is inMusic's code and isn't redistributed. To build, get the stock files
-# from your own firmware with the emulator (https://github.com/jonathanrobichaud4/sclive4-emulator):
+# from your own firmware with the emulator (https://github.com/jonathanrobichaud4/EngineOS-Emulator):
 #
-#   sudo ~/sclive4-emulator/emu.sh dump-qml ~/engine-qml
+#   sudo ~/EngineOS-Emulator/emu.sh dump-qml ~/engine-qml
 #   ./build.sh ~/engine-qml [ENGINEX_PACK_DIR]
 #
 # A few files are EngineX's own versions (its UI pack replaces them on the deck), so their patches
 # are against that pack instead; a mod lists them in patches/enginex-base. ENGINEX_PACK_DIR is
-# the pack's language folder: /data/sc5000-custom/ui/packs/en on the deck, or in the emulator
-# ~/sclive4-emulator/rootfs/data/enginex/ui/packs/en. Mods without such files don't need it.
+# the pack's language folder: /data/enginex/ui/packs/en on the deck, or in the emulator
+# ~/EngineOS-Emulator/rootfs/data/enginex/ui/packs/en. Mods without such files don't need it.
 #
-# Needs: sh, python3, patch, tar. Patches are made against Engine 5.3.0 for SC LIVE 4.
+# Needs: sh, python3, patch, tar. Patches are made against Engine 5.4.0 for SC LIVE 4.
 set -eu
 
 STOCK=${1:-}

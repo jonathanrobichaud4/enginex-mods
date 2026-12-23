@@ -1,15 +1,14 @@
-# FX Channel Indicator 2.4.0
+# FX Channel Indicator 3.0.0
 
-Three additions to the SC LIVE 4 FX bar:
+Two additions for the SC LIVE 4's FX unit, for EngineX 5.4.0.5:
 
-1. **FX ASSIGN readout** next to the effect name, showing the channel the FX is
-   on: `CH 1` to `CH 4`, or `MASTER`. Same font as the effect name (Roboto
-   Medium, 21px, uppercase), left-aligned under its heading. Green while FX is on, white while it is off.
-2. **Low / Mid / High frequency mode** (optional). Turn it on in
-   **Settings > Fx > FX Frequency**. The frequency slider in the FX bar is then
-   replaced by three tap buttons. Set it back to `Slider` for the stock control.
-3. **Blinking CUE LED**: the headphone CUE button of the channel the FX is on
-   blinks.
+1. **Blinking CUE LED**: the headphone CUE button of the channel the FX is on blinks.
+2. **Band mode** (optional). Turn it on in **Settings > Fx > FX Frequency**. The frequency
+   slider in the FX bar is then replaced by LOW / MID / HIGH / ALL buttons that combine freely.
+   Set it back to `Slider` for the stock control.
+
+The FX ASSIGN readout of earlier versions is gone: EngineX 5.4 shows the FX channel next to the
+effect name itself.
 
 ## CUE LED
 
@@ -22,70 +21,25 @@ While FX is ON and the rotary is on a channel, that channel's headphone CUE
 With FX off, or the rotary on MASTER (no CUE button), all LEDs behave normally. The blink is done in Engine's mixer controller module, on top of
 EngineX's version of it (its stems-mode change is kept).
 
-## Channel readout
+## Band mode
 
-The SC LIVE 4 picks the FX channel with a rotary selector. Its stock assignment
-file maps that rotary to Engine's `DJFxAssignSwitch` module on MIDI CC 40
-(positions Channel 3, 1, 2, 4, Main). Each move sets exactly one of
-`/Engine/Mixer/Channel1..4/DJFx/Assigned` / `/Engine/Mixer/Main/DJFx/Assigned`
-to true; the readout binds to those, so it follows the rotary immediately.
-Stock Engine also switches the FX off whenever the rotary moves.
+Tap a band to switch it on or off; ALL turns all three on. The selected bands are green while
+the FX is on and white while it is off. With the FX parameter knob on Frequency, turning it
+steps through every combination and stops at the ends:
 
-## Frequency buttons
+    none, LOW, LOW + MID, MID, MID + HIGH, HIGH, LOW + HIGH, ALL
 
-Turn it on in **Settings > Fx > FX Frequency** (`Presets`; `Slider` is stock).
-Engine's FX frequency control is one bipolar filter (`FilterCutoff`, 0 to 1), so
-each button is a position on it:
-
-| Button | Position | The effect is applied to |
-|---|---|---|
-| LOW  | 15/124 ≈ 0.12 | only below about 256 Hz (bass only) |
-| MID  | 85/124 ≈ 0.69 | only above about 484 Hz (keeps the bass dry) |
-| HIGH | 103/124 ≈ 0.83 | only above about 2.6 kHz (top end only) |
-| ALL  | 0.5 | all bands, unfiltered |
-
-Frequencies come from the table Engine uses for its own frequency readout. A
-single filter can't isolate a middle band, so MID removes the bass rather than
-the highs. The selected button is white; the header has Engine's green dot, lit
-while the FX parameter knob is on Frequency.
-
-**Knob:** while the mode is on, turning the FX parameter knob on Frequency moves
-one button left or right (LOW, MID, HIGH, ALL) and stops dead at the ends.
-
-- On a stepped FX knob, the knob handler (`SteppedTimeKnobOutput.qml`) jumps
-  presets before the filter moves. It recognises Frequency by the label the FX
-  bar records, and behaves like stock if anything there fails.
-- On a continuous (jog-style) FX knob, which moves the filter directly, the FX
-  bar catches it: any move off a preset snaps back onto one, with at most one
-  preset step per 120 ms (counted from the last preset chosen), so the filter
-  never runs past the presets and a button is always selected.
-
-The control is a parameter type inside Engine's own FX parameter row
-(`FxParameters.qml`), created and destroyed with each effect like the stock
-slider. The mode is saved to `/data/enginex/ui/mod-fx-channel-indicator.ini`.
-
-## Jog wheel reverse (2.1.0)
-
-**Settings > Fx > Reverse Left Jog Wheel / Reverse Right Jog Wheel**, on
-EngineX 5.3.0.4. Left covers decks 1 and 3, Right covers decks 2 and 4. The
-choice is saved in `/data/enginex/ui/mod-fx-channel-indicator.ini` (the same
-keys as 1.10.0, so an earlier setting carries over) and applied at startup.
-
-It uses EngineX 5.3.0.5's own jog code: `JogWheel.qml` and
-`GlobalAssignmentConfig.qml` are 5.3.0.5's files unchanged (5.3.0.5's
-`GlobalAssignmentConfig.qml` is 5.3.0.4's plus the jog lines only), and the
-switches feed them through the same `/GUI/Scripted/EngineXJogInvertLeft` /
-`Right` / `Ready` properties EngineX's own switches use. Unlike 1.10.0, it no
-longer replaces EngineX's main screen or device settings files.
-
-On EngineX 5.3.0.5 the two switches hide themselves and do nothing: EngineX's
-built-in ones under Settings > Device are used instead.
+The bands split at 256 Hz and 2.6 kHz. The effect is kept to the selected ones by a small
+library, `lib/libfxbands.so` (source and build script in `src/`), that Engine loads next to
+EngineX's hook; see 2.3.0 and 2.3.1 below for how. It checks Engine's build ID and code first
+and does nothing on any Engine other than 5.4.0 for SC LIVE 4. The mode is saved to
+`/data/enginex/ui/mod-fx-channel-indicator.ini`.
 
 ## Settings between the screens and the controller code
 
 Engine's controller code runs in its own QML engine. The Low / Mid / High / All
 mode is published as a Planck property, `/GUI/Scripted/EngineXModFxPresets`
-(created with `Planck.createProperty`, as EngineX 5.3.0.5 does for its jog
+(created with `Planck.createProperty`, as EngineX does for its jog
 switches), which the FX knob handler reads. The mod's settings file is the
 fallback.
 
@@ -93,19 +47,24 @@ fallback.
 
 | Mod file | Replaces |
 |---|---|
-| `DJFx.qml` | `Skins/Embedded/Views/MainView/Fx/DJFx.qml` (EngineX copy, identical in 5.3.0.4 and 5.3.0.5, PX selector kept) |
-| `MixerChannelCore.qml` | `ControlSurfaceModules/ControlSurfaceModules/MixerChannelCore.qml` (EngineX copy, identical in 5.3.0.4 and 5.3.0.5) |
-| `FxParameters.qml` | `Skins/Embedded/Views/MainView/Fx/FxParameters.qml` (stock 5.3.0) |
-| `SteppedTimeKnobOutput.qml` | `ControlSurfaceModules/ControlSurfaceModules/private/SteppedTimeKnobOutput.qml` (stock 5.3.0) |
-| `JogWheel.qml` | `ControlSurfaceModules/ControlSurfaceModules/JogWheel.qml` (EngineX 5.3.0.5, unchanged) |
-| `GlobalAssignmentConfig.qml` | `ControlSurfaceModules/ControlSurfaceModules/GlobalAssignmentConfig.qml` (EngineX 5.3.0.5, unchanged) |
-| `FxTabContent.qml` | `Skins/Embedded/Views/ControlCenter/Tabs/Preferences/FxTabContent.qml` (stock 5.3.0) |
+| `MixerChannelCore.qml` | `ControlSurfaceModules/ControlSurfaceModules/MixerChannelCore.qml` (EngineX 5.4.0.5) |
+| `FxParameters.qml` | `Skins/Embedded/Views/MainView/Fx/FxParameters.qml` (stock 5.4.0) |
+| `SteppedTimeKnobOutput.qml` | `ControlSurfaceModules/ControlSurfaceModules/private/SteppedTimeKnobOutput.qml` (stock 5.4.0) |
+| `FxTabContent.qml` | `Skins/Embedded/Views/ControlCenter/Tabs/Preferences/FxTabContent.qml` (stock 5.4.0) |
 
-Both replace whole files. Disable this Mod before updating EngineX OS or Engine
-and re-check it against the new release. Restart Engine after enabling or
-disabling. On send-style consoles (PRIME 4) both additions stay hidden.
+These replace whole files, so the Mod Hub only accepts this version on Engine 5.4.0. Disable
+the mod before updating EngineX OS or Engine.
 
-Not hardware-validated yet.
+# History
+
+## 3.0.0: EngineX 5.4.0.5
+
+- Rebased on Engine 5.4.0's and EngineX 5.4.0.5's files.
+- Dropped what EngineX does itself: the FX ASSIGN readout (`DJFx.qml` is no longer replaced) and
+  the last of the reverse jog code.
+- The band library is ported to Engine 5.4.0: the FX unit's three process functions are at
+  0xf41c00, 0xf41d28 and 0xf5f4d0. Checked in the emulator with test tones on Echo and
+  Reverb tails: unselected bands drop by 30 dB or more.
 
 ## 2.0.1
 
