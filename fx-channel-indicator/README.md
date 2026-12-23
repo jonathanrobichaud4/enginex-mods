@@ -1,4 +1,4 @@
-# FX Channel Indicator 3.0.0
+# FX Channel Indicator 3.0.1
 
 Two additions for the SC LIVE 4's FX unit, for EngineX 5.4.0.5:
 
@@ -56,6 +56,12 @@ These replace whole files, so the Mod Hub only accepts this version on Engine 5.
 the mod before updating EngineX OS or Engine.
 
 # History
+
+## 3.0.1
+
+- When EngineX pauses the mods or falls back to stock Engine, it doesn't run their `stop`, so
+  Engine kept loading the band library. The script now takes it off the hook line within 2 s, and
+  puts it back once the mods are on again.
 
 ## 3.0.0: EngineX 5.4.0.5
 

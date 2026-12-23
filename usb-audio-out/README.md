@@ -174,6 +174,17 @@ being removed.
   hook moved to `/etc/enginex`. The script works out which scheme the installed EngineX uses
   (as FX Channel Indicator 2.3.2 does), so 5.3.0.4 keeps working too.
 
+## 0.8.1: Engine no longer crashes on the deck
+
+- 0.8.0 crashed Engine half a second into every start on a real deck, until EngineX fell back to
+  stock Engine. The deck's ALSA configuration (`99-enginex.conf`) loads EngineX's hook by its path
+  when Engine opens its sound card. Normally that is the hook already loaded, but this mod's build
+  is another file, so a second hook was installed over the first. The build now has EngineX's path
+  as its SONAME, and the loader recognises it. The emulator replaces ALSA, so it never got there.
+- When EngineX pauses the mods or falls back to stock Engine, it doesn't run their `stop`. The
+  script now sees that itself and takes the hook line out within 2 s, and puts it back once the
+  mods are on again.
+
 ## 0.8.0: EngineX 5.4.0.5
 
 - `lib/5405/libengine-ui-hook.so` is EngineX v5.4.0.5's hook plus `premaster-tap-5405.patch`: the
@@ -191,5 +202,5 @@ being removed.
 To rebuild it, in EngineX's source at tag v5.4.0.5 (use a git checkout, the build needs the whole
 tree):
 
-    patch tools/ui-mod/engine_ui_hook.c < premaster-tap-5405.patch
+    patch -d tools/ui-mod -p0 < premaster-tap-5405.patch
     OUT=/tmp/libengine-ui-hook.so sh tools/ui-mod/build.sh
