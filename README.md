@@ -4,8 +4,8 @@ Mods for [EngineX OS](https://github.com/Cd1s/EngineX-OS) on the Denon DJ SC LIV
 
 | Mod | Version | What it does |
 |---|---|---|
-| [USB Audio Out](usb-audio-out/) | 0.8.0 | Sends the master (before the master volume, with EngineX's master effects) to a computer on the USB-B port as a 48 kHz stereo sound card input. |
-| [FX Channel Indicator](fx-channel-indicator/) | 3.0.0 | Blinks the CUE LED of the channel the FX unit is on, and adds a band mode for the FX frequency control (LOW / MID / HIGH in any combination, LOW + HIGH included, green while the FX is on). |
+| [USB Audio Out](usb-audio-out/) | 0.8.1 | Sends the master (before the master volume, with EngineX's master effects) to a computer on the USB-B port as a 48 kHz stereo sound card input. |
+| [FX Channel Indicator](fx-channel-indicator/) | 3.0.1 | Blinks the CUE LED of the channel the FX unit is on, and adds a band mode for the FX frequency control (LOW / MID / HIGH in any combination, LOW + HIGH included, green while the FX is on). |
 | [System Stats](system-stats/) | 1.2.0 | CPU use, RAM use and CPU temperature next to the clock. |
 | [Hardware Diagnostics](sc-diagnostics/) | 1.3.0 | A test app for the deck's hardware: controls light up as you use them, LED and pad colour tests, jog displays, tones to Main/Booth/Phones with input meters, screen patterns and a touch grid. Start it from Settings > ABOUT / UPDATE or http://<deck-ip>:8092/. Engine stops while it runs and comes back on EXIT (or hold BROWSE for 3 s). |
 | [rekordbox](rekordbox/) | 1.2.0 | Runs the XDJ-RX3 rekordbox player ([rblive4](https://github.com/Malphite31/rblive4)) on the deck. Start it from Settings > ABOUT / UPDATE, under Hardware Diagnostics, or http://<deck-ip>:8093/. Engine stops while it runs and comes back when you hold SHIFT + BACK for 2 s. You make its pack once from your own XDJ-RX3 files with a small Python app that also sends it to the deck. |

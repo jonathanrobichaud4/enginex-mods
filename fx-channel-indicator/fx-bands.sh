@@ -93,6 +93,13 @@ engine_has_lib() {
     return 1
 }
 
+# EngineX puts one of these next to its UI settings after Engine has crashed a few times, or never
+# got its screens up: mods are off (mods-quarantined), or Engine is stock (safe-mode). It doesn't run
+# the mods' "stop" then, so our library has to come off the line here, or Engine keeps loading it.
+mods_paused() {
+    [ -e "${ENVFILE%/*}/ui/mods-quarantined" ] || [ -e "${ENVFILE%/*}/ui/safe-mode" ]
+}
+
 stop_watch() {
     [ -f "$WATCHPID" ] && kill "$(cat "$WATCHPID")" 2>/dev/null
     rm -f "$WATCHPID"
@@ -102,7 +109,9 @@ case "$ACTION" in
 start)
     if [ ! -f "$LIB" ]; then log "missing $LIB"; exit 0; fi
     stop_watch
-    add_lib && log "added the band library to $ENVFILE" || log "cannot write $ENVFILE"
+    if mods_paused; then log "EngineX has paused the mods; the band library waits until they are back on"
+    elif add_lib; then log "added the band library to $ENVFILE"
+    else log "cannot write $ENVFILE"; fi
     setsid sh "$0" watch </dev/null >/dev/null 2>&1 &
     echo $! >"$WATCHPID"
     # Running without it (first enable): restart Engine once the line is there. EngineX may
@@ -119,7 +128,11 @@ restart-if-needed)
 watch)
     while :; do
         [ -f "$LIB" ] || { remove_lib; exit 0; } # mod removed without a stop
-        has_lib || { add_lib && log "EngineX rewrote $ENVFILE; put the band library back"; }
+        if mods_paused; then
+            has_lib && remove_lib && log "EngineX paused the mods; took the band library off $ENVFILE"
+        elif ! has_lib; then
+            add_lib && log "EngineX rewrote $ENVFILE; put the band library back"
+        fi
         sleep 2
     done
     ;;

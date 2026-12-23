@@ -94,6 +94,9 @@ HOOK_FLAG="${USBAUDIO_PREMASTER_FLAG:-/data/enginex/ui/live-premaster}"
 #   5.3.0.5 (beta1):     lib/535/libengine-ui-hook.so  (premaster-tap-535.patch)
 #   5.3.0.5 (r1):        lib/535r1/libengine-ui-hook.so (premaster-tap-535-r1.patch)
 #   5.4.0.5:             lib/5405/libengine-ui-hook.so (premaster-tap-5405.patch)
+# The deck's ALSA configuration (99-enginex.conf) loads EngineX's hook by its path when Engine opens
+# its sound card. The 5405 build carries that path as its SONAME, so the loader sees that it is
+# already there. Without it a second hook is installed over the first and Engine crashes (0.8.0).
 # The file name must stay libengine-ui-hook.so: the hook only patches Engine
 # when LD_PRELOAD contains that name, otherwise it loads the UI packs only.
 pick_patched() {
@@ -112,7 +115,7 @@ pick_patched() {
             HOOK_RELEASE=5.3.0.5-r1 HOOK_RELEASE_DIR=535r1 ;;
         acd7cda0bc5c361fb5591bf79f3fcdad0b670c6f3922b9fe270e438751a3012d)
             HOOK_NEW="$DIR/lib/5405/libengine-ui-hook.so"
-            HOOK_NEW_SHA=648d3314b6ca7ebb79e909e3473947116ee8767d3bc510efa2660a259562bac4
+            HOOK_NEW_SHA=7e603224fa08c52ef385ff12dc2d2af7bfb7d9a3f91cda65a8cf437bb325b4a2
             HOOK_RELEASE=5.4.0.5 HOOK_RELEASE_DIR=5405 ;;
         *) return 1 ;;
     esac
@@ -298,6 +301,13 @@ env_has_hook() {
     [ -n "$HOOK_NEW" ] && [ "$(hook_first)" = "$HOOK_NEW" ]
 }
 
+# EngineX puts one of these next to its UI settings after Engine has crashed a few times, or never
+# got its screens up: mods are off (mods-quarantined), or Engine is stock (safe-mode). It doesn't run
+# the mods' "stop" then, so our library has to come off the line here, or Engine keeps loading it.
+mods_paused() {
+    [ -e "${ENVFILE%/*}/ui/mods-quarantined" ] || [ -e "${ENVFILE%/*}/ui/safe-mode" ]
+}
+
 WATCHPID=$RUN/usb-audio-out-env.pid
 
 # EngineX rewrites ui-scale.env (or deletes it at 100% scale) every time it saves
@@ -320,8 +330,10 @@ watch_env() {
     [ -n "$want" ] || exit 0
     while :; do
         [ -f "$want" ] || { set_env_hook ""; exit 0; } # mod removed without a stop
-        if [ "$(hook_first)" != "$want" ]; then
-            HOOK_NEW=$want
+        HOOK_NEW=$want
+        if mods_paused; then
+            env_has_hook && set_env_hook "" && log "pre-master: EngineX paused the mods; Engine goes back to EngineX's own hook"
+        elif ! env_has_hook; then
             set_env_hook "$want" && log "pre-master: EngineX rewrote $ENVFILE; put the hook line back"
         fi
         sleep 2
@@ -365,6 +377,10 @@ premaster_on() {
     fi
     log "pre-master: EngineX $HOOK_RELEASE hook found, using lib/$HOOK_RELEASE_DIR/libengine-ui-hook.so"
     start_env_watch
+    if mods_paused; then
+        log "pre-master: EngineX has paused the mods; the patched hook waits until they are back on"
+        return 0
+    fi
     if ! env_has_hook; then
         set_env_hook "$HOOK_NEW" || { log "pre-master: cannot write $ENVFILE; USB audio stays after the master knob"; return 0; }
         log "pre-master: Engine will load the patched hook at every start"
