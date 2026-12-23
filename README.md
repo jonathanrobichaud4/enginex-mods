@@ -13,7 +13,7 @@ Mods for [EngineX OS](https://github.com/Cd1s/EngineX-OS) on the Denon DJ SC LIV
 ## Updating from EngineX 5.3
 
 1. **Uninstall Streaming Icons.** It is retired: EngineX 5.4 shows each track's own service icon in the browser and on the decks. Left installed, the old version would put its 5.3 screen files over EngineX's newer ones.
-2. Uninstall the other mods too, update EngineX, then upload and enable the new versions. The Mod Hub refuses an upload while the same mod is installed. Settings and the rekordbox pack stay on the deck.
+2. Disable the other mods and update EngineX, then upload the new versions (they replace the old ones in place) and enable them. Settings and the rekordbox pack stay on the deck.
 
 The FX ASSIGN readout is gone from FX Channel Indicator for the same reason: EngineX 5.4 shows the FX channel next to the effect name. The last Streaming Icons is in this repo's history at commit `f0e522c`.
 
