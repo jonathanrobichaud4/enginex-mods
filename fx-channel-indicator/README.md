@@ -1,6 +1,6 @@
-# FX Channel Indicator 3.0.1
+# FX Channel Indicator 3.0.2
 
-Two additions for the SC LIVE 4's FX unit, for EngineX 5.4.0.5:
+Two additions for the SC LIVE 4's FX unit, for EngineX 5.4.0.6 and 5.4.0.5:
 
 1. **Blinking CUE LED**: the headphone CUE button of the channel the FX is on blinks.
 2. **Band mode** (optional). Turn it on in **Settings > Fx > FX Frequency**. The frequency
@@ -56,6 +56,13 @@ These replace whole files, so the Mod Hub only accepts this version on Engine 5.
 the mod before updating EngineX OS or Engine.
 
 # History
+
+## 3.0.2: EngineX 5.4.0.6
+
+3.0.1 crashed Engine at every start on EngineX 5.4.0.6. The band library's helper thread had a
+64 KB stack. The thread-local data of every loaded library is taken from that stack, and
+EngineX 5.4.0.6's hook has much more of it, so too little was left. The stack is now 512 KB.
+The screen and controller files are unchanged.
 
 ## 3.0.1
 

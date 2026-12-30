@@ -174,6 +174,14 @@ being removed.
   hook moved to `/etc/enginex`. The script works out which scheme the installed EngineX uses
   (as FX Channel Indicator 2.3.2 does), so 5.3.0.4 keeps working too.
 
+## 0.9.0: EngineX 5.4.0.6
+
+- `lib/5406/libengine-ui-hook.so` is EngineX v5.4.0.6's hook plus `premaster-tap-5406.patch`, with
+  the same tap before the master knob. The part that applies EngineX's Auto-Gain to the USB audio
+  follows 5.4.0.6's reworked Auto-Gain.
+- EngineX 5.4.0.5 is still supported with `lib/5405`. The script picks the right one.
+- To rebuild it, use the steps under 0.8.0 with tag v5.4.0.6 and `premaster-tap-5406.patch`.
+
 ## 0.8.1: Engine no longer crashes on the deck
 
 - 0.8.0 crashed Engine half a second into every start on a real deck, until EngineX fell back to

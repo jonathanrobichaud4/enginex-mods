@@ -94,8 +94,9 @@ HOOK_FLAG="${USBAUDIO_PREMASTER_FLAG:-/data/enginex/ui/live-premaster}"
 #   5.3.0.5 (beta1):     lib/535/libengine-ui-hook.so  (premaster-tap-535.patch)
 #   5.3.0.5 (r1):        lib/535r1/libengine-ui-hook.so (premaster-tap-535-r1.patch)
 #   5.4.0.5:             lib/5405/libengine-ui-hook.so (premaster-tap-5405.patch)
+#   5.4.0.6:             lib/5406/libengine-ui-hook.so (premaster-tap-5406.patch)
 # The deck's ALSA configuration (99-enginex.conf) loads EngineX's hook by its path when Engine opens
-# its sound card. The 5405 build carries that path as its SONAME, so the loader sees that it is
+# its sound card. The 5.4 builds carry that path as its SONAME, so the loader sees that it is
 # already there. Without it a second hook is installed over the first and Engine crashes (0.8.0).
 # The file name must stay libengine-ui-hook.so: the hook only patches Engine
 # when LD_PRELOAD contains that name, otherwise it loads the UI packs only.
@@ -117,6 +118,10 @@ pick_patched() {
             HOOK_NEW="$DIR/lib/5405/libengine-ui-hook.so"
             HOOK_NEW_SHA=7e603224fa08c52ef385ff12dc2d2af7bfb7d9a3f91cda65a8cf437bb325b4a2
             HOOK_RELEASE=5.4.0.5 HOOK_RELEASE_DIR=5405 ;;
+        566d1970789258001f40a1f28657145f852ed0bf803d6f23efeb57b07805ae6e)
+            HOOK_NEW="$DIR/lib/5406/libengine-ui-hook.so"
+            HOOK_NEW_SHA=69cfc1523c8b18426da554cc28c1703d58a05be1df600dcf30e9a337d5d694a1
+            HOOK_RELEASE=5.4.0.6 HOOK_RELEASE_DIR=5406 ;;
         *) return 1 ;;
     esac
 }
