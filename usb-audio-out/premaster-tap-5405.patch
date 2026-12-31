@@ -64,7 +64,7 @@
 +        __atomic_store_n(&live_premaster, source, __ATOMIC_RELAXED);
 +        static const char *names[TAP_COUNT] = {"final", "master-sum", "recorder"};
 +        char text[512];
-+        int len = snprintf(text, sizeof text, "hook=usb-audio-out-0.8.0 hook_ready=%d source=%s%s\n", premaster_ready,
++        int len = snprintf(text, sizeof text, "hook=usb-audio-out-0.8.1 hook_ready=%d source=%s%s\n", premaster_ready,
 +                           source == TAP_MASTER_SUM ? "master-sum" : source == TAP_RECORDER ? "recorder" : "off",
 +                           __atomic_load_n(&live_premaster_dry, __ATOMIC_RELAXED) ? " (dry)" : " (with EngineX effects)");
 +        for (int i = 0; i < TAP_COUNT && len > 0 && len < (int)sizeof text; i++) {
@@ -259,3 +259,12 @@
          if (e->replacement == (const char *)shadow_sync_play_jump && !shadow_sync_play_jump[1]) continue;
          if (e->replacement == (const char *)reverb_time_jump && !reverb_time_jump[1]) continue;
          if (e->replacement == (const char *)jog_wheel_jump && !jog_wheel_jump[1]) continue;
+--- build.sh.orig (EngineX v5.4.0.5, tools/ui-mod/build.sh)
++++ build.sh
+@@ -29,5 +29,5 @@
+ fi
+ "${cross}gcc" -O2 -Wall -Wextra -Werror=missing-field-initializers -shared -fPIC -funwind-tables -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 "$@" \
+-    -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,-z,now -Wl,-z,defs -Wl,-z,max-page-size=4096 -o "$out" engine_ui_hook.c -ldl -lpthread
++    -ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,-z,now -Wl,-z,defs -Wl,-z,max-page-size=4096 -Wl,-soname,/data/enginex/bundle/lib/libengine-ui-hook.so -o "$out" engine_ui_hook.c -ldl -lpthread
+ # Before strip, for the names. Engine locks all of it in memory on every deck; now 0.9 MB on 32 bits.
+ python3 check_static_memory.py "$out" "${ENGINEX_HOOK_STATIC_LIMIT:-1048576}" || { rm -f "$out"; exit 1; }

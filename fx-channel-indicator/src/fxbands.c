@@ -332,7 +332,9 @@ __attribute__((constructor)) static void fxbands_init(void) {
     pthread_attr_t a;
     pthread_attr_init(&a);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
-    pthread_attr_setstacksize(&a, 64 * 1024);
+    /* The C library takes every loaded library's thread-local data out of this. 64 KB was too little
+       with EngineX 5.4.0.6's hook, and Engine crashed at every start. */
+    pthread_attr_setstacksize(&a, 512 * 1024);
     pthread_create(&t, &a, poll_thread, NULL);
     pthread_attr_destroy(&a);
 }
