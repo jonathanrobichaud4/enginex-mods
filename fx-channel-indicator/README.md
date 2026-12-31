@@ -1,14 +1,22 @@
-# FX Channel Indicator 3.0.2
+# FX Channel Indicator 3.1.0
 
-Two additions for the SC LIVE 4's FX unit, for EngineX 5.4.0.6 and 5.4.0.5:
+Three additions for the SC LIVE 4's FX unit, for EngineX 5.4.0.6 and 5.4.0.5:
 
 1. **Blinking CUE LED**: the headphone CUE button of the channel the FX is on blinks.
 2. **Band mode** (optional). Turn it on in **Settings > Fx > FX Frequency**. The frequency
    slider in the FX bar is then replaced by LOW / MID / HIGH / ALL buttons that combine freely.
    Set it back to `Slider` for the stock control.
+3. **Deck frame**: the track overview (album art, title and waveform) of the deck the FX is on
+   gets a frame on the main screen.
 
 The FX ASSIGN readout of earlier versions is gone: EngineX 5.4 shows the FX channel next to the
 effect name itself.
+
+## Deck frame
+
+The frame is on the deck the FX rotary points at: green while the FX is on, white while it's off.
+On MASTER every deck on the screen has it. A deck that isn't on the screen has no overview to
+frame; EngineX's box next to the effect name still shows its number.
 
 ## CUE LED
 
@@ -48,6 +56,7 @@ fallback.
 | Mod file | Replaces |
 |---|---|
 | `MixerChannelCore.qml` | `ControlSurfaceModules/ControlSurfaceModules/MixerChannelCore.qml` (EngineX 5.4.0.5) |
+| `DeckBackground.qml` | `Skins/EngineOS/UI/CompositeControls/Deck/DeckBackground.qml` (stock 5.4.0) |
 | `FxParameters.qml` | `Skins/Embedded/Views/MainView/Fx/FxParameters.qml` (stock 5.4.0) |
 | `SteppedTimeKnobOutput.qml` | `ControlSurfaceModules/ControlSurfaceModules/private/SteppedTimeKnobOutput.qml` (stock 5.4.0) |
 | `FxTabContent.qml` | `Skins/Embedded/Views/ControlCenter/Tabs/Preferences/FxTabContent.qml` (stock 5.4.0) |
@@ -56,6 +65,11 @@ These replace whole files, so the Mod Hub only accepts this version on Engine 5.
 the mod before updating EngineX OS or Engine.
 
 # History
+
+## 3.1.0: the FX deck is framed
+
+The track overview of the deck the FX is on has a frame, green with the FX on and white with it
+off.
 
 ## 3.0.2: EngineX 5.4.0.6
 
