@@ -1,6 +1,6 @@
 --- a/ControlSurfaceModules/ControlSurfaceModules/MixerChannelCore.qml
 +++ b/ControlSurfaceModules/ControlSurfaceModules/MixerChannelCore.qml
-@@ -31,6 +31,30 @@
+@@ -31,6 +31,36 @@
          return inVal
      }
  
@@ -15,12 +15,18 @@
 +    }
 +    readonly property bool scFxHere: scFxState("Assigned") && scFxState("Active")
 +    property int scFxPhase: 0 // 0..7, 125 ms steps
++    // The phase comes from the clock (a flash starts on each full second), so the frame on the
++    // screen (DeckBackground.qml, in another QML engine) pulses in time with the LED.
++    function scFxTick() {
++        const now = Date.now() % 1000
++        scFxPhase = Math.floor(now / 125)
++        scFxTimer.interval = 127 - now % 125 // just after the next step
++        scFxTimer.restart()
++    }
++    onScFxHereChanged: scFxHere ? scFxTick() : scFxTimer.stop()
 +    Timer {
-+        interval: 125
-+        repeat: true
-+        running: module.scFxHere
-+        onRunningChanged: module.scFxPhase = 0
-+        onTriggered: module.scFxPhase = (module.scFxPhase + 1) % 8
++        id: scFxTimer
++        onTriggered: module.scFxTick()
 +    }
 +    function scPflLedValue(isActive) {
 +        if (!scFxHere) return isActive ? 127 : 1
@@ -31,7 +37,7 @@
      ValueNoteAssignment {
          objectName: "PFL Mixer Channel %1".arg(mixerChannelConfig.name)
          channel: mixerChannelConfig.midiChannel
-@@ -85,7 +109,7 @@
+@@ -85,7 +115,7 @@
                  if (module.canToggleMode && mixerChannelConfig.inStemsLevelMode && globalConfig.shift) {
                      globalConfig.flashState ? 127 : 1
                  } else {

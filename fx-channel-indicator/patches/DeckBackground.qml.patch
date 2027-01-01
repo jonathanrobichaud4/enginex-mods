@@ -1,0 +1,51 @@
+--- a/Skins/EngineOS/UI/CompositeControls/Deck/DeckBackground.qml
++++ b/Skins/EngineOS/UI/CompositeControls/Deck/DeckBackground.qml
+@@ -1,5 +1,6 @@
+ import QtQuick
+ import EngineOS.UI.Style
++import Planck
+ import Embedded
+ 
+ Rectangle {
+@@ -21,4 +22,41 @@
+         id: deckColor
+         anchors.fill: parent
+     }
++
++    // fx-channel-indicator mod: a frame around the track overview (album art, title, waveform)
++    // of the deck the FX unit is on, or around every deck on MASTER. Green while the FX is on,
++    // white while it's off. The FX rotary sets exactly one of these Assigned flags.
++    Rectangle {
++        id: scFxFrame
++        objectName: "FxDeckFrame" + deckColor.deckIndex
++
++        function scState(target, name) {
++            const p = Planck.getProperty("/Engine/Mixer/" + target + "/DJFx/" + name)
++            return !!(p && p.translator && p.translator.state)
++        }
++        readonly property bool scHasRotary: ["JP20", "JP21"].indexOf(Config.device.name) >= 0 && deckColor.deckIndex > 0
++        readonly property string scChannel: "Channel" + deckColor.deckIndex
++        readonly property bool scOnDeck: scHasRotary && scState(scChannel, "Assigned")
++        readonly property bool scOnMaster: scHasRotary && scState("Main", "Assigned")
++        readonly property bool scFxOn: scOnDeck ? scState(scChannel, "Active") : scOnMaster && scState("Main", "Active")
++
++        anchors.fill: parent
++        visible: scOnDeck || scOnMaster
++        color: "transparent"
++        border.width: 4
++        border.color: scFxOn ? Style.active01Color : "white"
++
++        // While the FX is on the frame pulses gently in time with the CUE LED: that is lit for the
++        // first half of each second (MixerChannelCore.qml), and the frame is brightest in the
++        // middle of it. The clock keeps the two in step, and both frames on MASTER.
++        property real scPulse: 1
++        opacity: scFxOn ? scPulse : 1
++        Timer {
++            interval: 40
++            repeat: true
++            triggeredOnStart: true
++            running: scFxFrame.visible && scFxFrame.scFxOn
++            onTriggered: scFxFrame.scPulse = 0.7 + 0.3 * Math.sin(2 * Math.PI * (Date.now() % 1000) / 1000)
++        }
++    }
+ }
