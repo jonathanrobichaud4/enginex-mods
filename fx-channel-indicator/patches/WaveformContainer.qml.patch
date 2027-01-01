@@ -1,0 +1,42 @@
+--- a/Skins/EngineOS/UI/CompositeControls/Waveform/WaveformContainer.qml
++++ b/Skins/EngineOS/UI/CompositeControls/Waveform/WaveformContainer.qml
+@@ -87,4 +87,39 @@
+     readonly property bool hidePlaylistDeck: !waveformContainer.isPortrait && waveformOrientation === Qt.Horizontal
+ 
+     sourceComponent: isPlaylistDeck && !hidePlaylistDeck && !lineInEnabled ? tracklistComponent : waveformComponent
++
++    // fx-channel-indicator mod: the same frame as around the track overview (DeckBackground.qml),
++    // around the scrolling waveform of the channel the FX unit is on, or every one on MASTER.
++    Rectangle {
++        id: scFxFrame
++        objectName: "FxWaveformFrame" + waveformContainer.deckIndex
++
++        function scState(target, name) {
++            const p = Planck.getProperty("/Engine/Mixer/" + target + "/DJFx/" + name)
++            return !!(p && p.translator && p.translator.state)
++        }
++        readonly property bool scHasRotary: ["JP20", "JP21"].indexOf(Config.device.name) >= 0 && waveformContainer.deckIndex > 0
++        readonly property string scChannel: "Channel" + waveformContainer.deckIndex
++        readonly property bool scOnDeck: scHasRotary && scState(scChannel, "Assigned")
++        readonly property bool scOnMaster: scHasRotary && scState("Main", "Assigned")
++        readonly property bool scFxOn: scOnDeck ? scState(scChannel, "Active") : scOnMaster && scState("Main", "Active")
++
++        z: 1
++        anchors.fill: parent
++        visible: scOnDeck || scOnMaster
++        color: "transparent"
++        border.width: 4
++        border.color: scFxOn ? Style.active01Color : "white"
++
++        // Pulses with the CUE LED and the other frame: all of them follow the clock.
++        property real scPulse: 1
++        opacity: scFxOn ? scPulse : 1
++        Timer {
++            interval: 40
++            repeat: true
++            triggeredOnStart: true
++            running: scFxFrame.visible && scFxFrame.scFxOn
++            onTriggered: scFxFrame.scPulse = 0.7 + 0.3 * Math.sin(2 * Math.PI * (Date.now() % 1000) / 1000)
++        }
++    }
+ }
