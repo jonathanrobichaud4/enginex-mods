@@ -7,7 +7,7 @@
  import Embedded
  
  Rectangle {
-@@ -21,4 +22,28 @@
+@@ -21,4 +22,41 @@
          id: deckColor
          anchors.fill: parent
      }
@@ -34,5 +34,18 @@
 +        color: "transparent"
 +        border.width: 4
 +        border.color: scFxOn ? Style.active01Color : "white"
++
++        // While the FX is on the frame pulses gently in time with the CUE LED: that is lit for the
++        // first half of each second (MixerChannelCore.qml), and the frame is brightest in the
++        // middle of it. The clock keeps the two in step, and both frames on MASTER.
++        property real scPulse: 1
++        opacity: scFxOn ? scPulse : 1
++        Timer {
++            interval: 40
++            repeat: true
++            triggeredOnStart: true
++            running: scFxFrame.visible && scFxFrame.scFxOn
++            onTriggered: scFxFrame.scPulse = 0.7 + 0.3 * Math.sin(2 * Math.PI * (Date.now() % 1000) / 1000)
++        }
 +    }
  }

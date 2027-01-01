@@ -1,4 +1,4 @@
-# FX Channel Indicator 3.1.0
+# FX Channel Indicator 3.2.0
 
 Three additions for the SC LIVE 4's FX unit, for EngineX 5.4.0.6 and 5.4.0.5:
 
@@ -15,7 +15,7 @@ effect name itself.
 ## Deck frame
 
 The frame is on the deck the FX rotary points at: green while the FX is on, white while it's off.
-On MASTER every deck on the screen has it. A deck that isn't on the screen has no overview to
+While it's on, the frame pulses gently, once a second, in time with the blinking CUE LED. On MASTER every deck on the screen has it. A deck that isn't on the screen has no overview to
 frame; EngineX's box next to the effect name still shows its number.
 
 ## CUE LED
@@ -65,6 +65,10 @@ These replace whole files, so the Mod Hub only accepts this version on Engine 5.
 the mod before updating EngineX OS or Engine.
 
 # History
+
+## 3.2.0: the frame pulses
+
+The green frame pulses gently in time with the CUE LED. Both now take their timing from the clock.
 
 ## 3.1.0: the FX deck is framed
 
